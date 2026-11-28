@@ -10,6 +10,13 @@
 
 # Submit your training run to a GPU queue:   bsub < hpc/train.sh
 #
+# Four modes, one #BSUB header, each selected by which variable is set:
+#   (nothing)                 the five architectures + 256 samples each, sweep, MLP ablation
+#   SEED=<n>                  seeded architecture study, five runs named <model>_s<SEED>
+#   BACKBONE=<run>            the seven classifier heads on that frozen generator
+#   GUIDED=1 BACKBONE=<run>   the classifier-guidance lambda sweep (trains nothing)
+#
+#
 # Uncomment the #BSUB -u/-B/-N lines to be emailed when the job starts and ends.
 ##BSUB -u <EMAIL_ADDRESS>
 ##BSUB -B
@@ -27,11 +34,75 @@ source hpc/env.sh   # uv on the PATH, caches off the home quota
 #     bsub -env "all, BACKBONE=lstm_s0" -W 0:45 -J train_head \
 #          -o hpc/logs/train_head.out -e hpc/logs/train_head.err < hpc/train.sh
 #
-# Mode selection is by which variable is set, with BACKBONE being the Phase 2 heads and SEED the
-# seeded architecture study. the head seeds are SEEDS and JUDGE_SEED. BACKBONE has no default on purpose,
-# because the generator is whatever run the Phase 1 architecture study picks, and a default would
-# train seven heads on the wrong one.
 BACKBONE="${BACKBONE:-}"
+GUIDED="${GUIDED:-}"
+
+if [ -n "$GUIDED" ]; then
+    if [ -n "${SEED:-}" ]; then
+        echo "GUIDED and SEED are different modes: unset SEED (the guided sampling seeds are SEEDS)" >&2
+        exit 1
+    fi
+    if [ -z "$BACKBONE" ]; then
+        echo "BACKBONE is required in guided mode, e.g." >&2
+        echo "  bsub -env \"all, BACKBONE=lstm_s0, GUIDED=1\" < hpc/train.sh" >&2
+        exit 1
+    fi
+    DRY_RUN="${DRY_RUN:-}"
+    HEAD="${HEAD:-${BACKBONE}_head_linear_s0}"
+
+    SWEEP_FAMILIES="${SWEEP_FAMILIES:-HU AcyP HPr}"
+    LAMS="${LAMS:-0 0.5 1 2 5}"
+    SEEDS="${SEEDS:-0 1 2}"
+    NUM="${NUM:-256}"
+    OUT_SUFFIX="${OUT_SUFFIX:-}"
+    PROBE="${PROBE:-1}"
+    PROBE_NUM="${PROBE_NUM:-16}"
+
+    if [ ! -f "runs/$HEAD/head.pt" ]; then
+        if [ -n "$DRY_RUN" ]; then
+            echo "note: runs/$HEAD/head.pt is missing; continuing because DRY_RUN is set" >&2
+        else
+            echo "runs/$HEAD/head.pt not found: train the heads first" >&2
+            echo "  bsub -env \"all, BACKBONE=$BACKBONE\" -W 0:45 -J train_head < hpc/train.sh" >&2
+            exit 1
+        fi
+    fi
+
+    FIRST_FAMILY="$(echo "$SWEEP_FAMILIES" | awk '{print $1}')"
+    if [ "$PROBE" != 0 ]; then
+        echo "== timing probe: $PROBE_NUM samples at lam=1 on $FIRST_FAMILY"
+        ${DRY_RUN:+echo} uv run python generate_guided.py \
+            --backbone "$BACKBONE" --head "$HEAD" --family "$FIRST_FAMILY" \
+            --probe --num "$PROBE_NUM"
+        echo "   (over 90 min extrapolated: stop here and investigate before the full sweep)"
+    fi
+
+    WRITTEN=""
+    for FAMILY in $SWEEP_FAMILIES; do
+        OUT="results/sequences/${BACKBONE}_cg_${FAMILY}${OUT_SUFFIX}.csv"
+        if [ -f "$OUT" ]; then
+            echo "== $FAMILY: $OUT already exists, skipping"
+            WRITTEN="$WRITTEN $OUT"
+            continue
+        fi
+        echo "== $FAMILY: lam {$LAMS} x seeds {$SEEDS} x $NUM -> $OUT"
+        ${DRY_RUN:+echo} uv run python generate_guided.py \
+            --backbone "$BACKBONE" --head "$HEAD" --family "$FAMILY" \
+            --lam $LAMS --seeds $SEEDS --num "$NUM" --out "$OUT"
+        WRITTEN="$WRITTEN $OUT"
+    done
+
+    echo "== lambda=0 cross-family identity check"
+    ${DRY_RUN:+echo} uv run python generate_guided.py --check-lam0 $WRITTEN
+
+    echo "Done. Sweep CSVs and _stats.csv sidecars in results/sequences/"
+    echo "Next, on the LOGIN node (CPU, minutes, no GPU) -- 15 sets and a 15-row summary.csv each:"
+    for OUT in $WRITTEN; do
+        echo "uv run python eval/eval.py --samples $OUT"
+    done
+    exit 0
+fi
+
 if [ -n "$BACKBONE" ]; then
     if [ -n "${SEED:-}" ]; then
         echo "BACKBONE and SEED are different modes: unset one (head seeds are SEEDS/JUDGE_SEED)" >&2
