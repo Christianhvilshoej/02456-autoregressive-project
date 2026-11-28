@@ -5,8 +5,10 @@
 """
 
 import math
+import random
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
@@ -17,6 +19,18 @@ from protgen.models import build_model
 
 DEFAULTS = dict(epochs=30, batch_size=64, lr=1e-3, dropout=0.1, hidden_dim=256,
                 num_layers=2, num_heads=4, context=3, seed=0)
+
+
+def seed_everything(seed: int) -> None:
+    # seed every global random number generator that a run draws from
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+
+def default_run_name(name: str, seed: int) -> str:
+    # adds a suffix with the seed in case one was set to the folder name
+    return name if seed == DEFAULTS["seed"] else f"{name}_s{seed}"
 
 
 def model_kwargs(name, *, hidden_dim, num_layers, dropout, num_heads, context, **ignored):
@@ -98,14 +112,16 @@ def train_model(name, *, splits=None, run_name=None, out_dir="runs", device=None
     if unknown:
         raise TypeError(f"unknown hyperparameter(s): {sorted(unknown)}")
 
-    run_name = run_name or name
+    run_name = run_name or default_run_name(name, config["seed"])
     out = Path(out_dir) / run_name
     out.mkdir(parents=True, exist_ok=True)
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-    torch.manual_seed(config["seed"])
+    seed_everything(config["seed"])
 
     train_data, val_data = splits or load_splits()
-    train_loader = DataLoader(train_data, batch_size=config["batch_size"], shuffle=True)
+    
+    shuffle_rng = torch.Generator().manual_seed(config["seed"])
+    train_loader = DataLoader(train_data, batch_size=config["batch_size"], shuffle=True, generator=shuffle_rng)
     val_loader = DataLoader(val_data, batch_size=256)
 
     kwargs = model_kwargs(name, **config)
