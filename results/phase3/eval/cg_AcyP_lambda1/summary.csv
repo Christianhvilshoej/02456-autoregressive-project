@@ -1,2 +1,2 @@
 setting,n,frac_valid,frac_unique,nearest_identity_median,mean_plddt
-lambda=1,256.0,1.0,1.0,0.48484848484848486,71.79052268713713
+lambda=1,256.0,1.0,1.0,0.35051546391752575,48.21997384727001

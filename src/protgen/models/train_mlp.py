@@ -1,8 +1,4 @@
-"""Train the MLP and write a sample set for eval/.
-
-    uv run python train.py
-"""
-
+#Train the MLP and write a sample set for eval/.
 import math
 from collections import Counter
 from pathlib import Path
@@ -17,7 +13,7 @@ from protgen.models.mlp import MLPLanguageModel
 CONFIG = dict(context_size=3, embed_dim=16, hidden_dims=(256, 256), dropout=0.1)
 BATCH_SIZE = 256
 LEARNING_RATE = 1e-3
-MAX_EPOCHS = 50
+MAX_EPOCHS = 1
 PATIENCE = 5          # epochs without a better val loss before stopping
 N_SAMPLES = 256       # keep equal to eval/make_controls.py --num
 SEED = 0
@@ -73,7 +69,6 @@ def main():
     optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
 
     history, best, bad_epochs = [], float("inf"), 0
-    Path("runs").mkdir(exist_ok=True)
 
     for epoch in range(1, MAX_EPOCHS + 1):
         model.train()
@@ -99,8 +94,7 @@ def main():
         # Save the model whenever validation loss improves.
         if val_loss < best - 1e-4:
             best, bad_epochs = val_loss, 0
-            torch.save({"state_dict": model.state_dict(), "config": CONFIG},
-                       "runs/mlp.pt")
+            torch.save({"state_dict": model.state_dict(), "config": CONFIG},"results/phase1/mlp.pt")
         else:
             bad_epochs += 1
             if bad_epochs >= PATIENCE:
@@ -109,14 +103,14 @@ def main():
 
     print(f"\nbest val loss {best:.4f}  (perplexity {math.exp(best):.3f})")
 
-    with open("runs/mlp_history.csv", "w") as f:
+    with open("results/phase1/mlp_history.csv", "w") as f:
         f.write("epoch,train_loss,val_loss\n")
         for row in history:
             f.write("{},{:.6f},{:.6f}\n".format(*row))
 
-    model.load_state_dict(torch.load("runs/mlp.pt")["state_dict"])
+    model.load_state_dict(torch.load("results/phase1/mlp.pt")["state_dict"])
     sequences = model.sample(N_SAMPLES, device=dev)
-    path = write_sequences("results/sequences/mlp.csv",
+    path = write_sequences("results/phase1/mlp.csv",
                            [{"sequence": s} for s in sequences])
     lengths = [len(s) for s in sequences]
     print(f"wrote {len(sequences)} sequences to {path}  "

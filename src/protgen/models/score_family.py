@@ -8,13 +8,12 @@ from protgen.models.classifier_guidance import ProteinClassifier
 from protgen.models.judge import JudgeClassifier
 from protgen.models.train_CG import load_transformer
 
-PHASE1 = Path("results/checkpoints/1_2_Transformer_model_trained.pth")
-MODEL_CODE = Path("src/protgen/models/1_2_Transformer_train.py")
-HEADS = {"guide": Path("results/checkpoints/classifier_guidance_best.pt"),"judge": Path("results/phase3/checkpoints/judge_best.pt")}
+PHASE1 = Path("results/phase1/Transformer_model_trained.pth")
+MODEL_CODE = Path("src/protgen/models/Transformer_train.py")
+HEADS = {"guide": Path("results/phase2/classifier_guidance_best.pt"),"judge": Path("results/phase3/checkpoints/judge_best.pt")}
 SEQUENCES = Path("results/phase3/sequences")
 OUT = Path("results/phase3/eval")
 VOCAB = {residue: i + 3 for i, residue in enumerate(AA)}
-
 
 def encode(sequences, device):
 
