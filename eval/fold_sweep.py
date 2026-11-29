@@ -166,21 +166,14 @@ def probe_decision(seconds_per_sequence: float, total: int = SWEEP_TOTAL) -> Pro
     if seconds_per_sequence <= PROBE_PROCEED_MAX:
         return ProbeVerdict(seconds_per_sequence, "proceed", hours, 0, [
             f"PROBE ACTION: proceed as planned. {rate}",
-            "  Inside the budgeted ~14 h plus margin. Submit all 9 jobs at -W 2:00.",
         ])
     if seconds_per_sequence <= PROBE_REPLAN_MAX:
         return ProbeVerdict(seconds_per_sequence, "replan", hours, 0, [
-            f"PROBE ACTION: proceed, but re-plan the walltime, not the science. {rate}",
-            "  Request -W 2:30 per job and submit in family order (HU first), so a queue or",
-            "  wall-clock surprise costs the third family's pLDDT rather than everything.",
-            "  Membership for all three families is unaffected: it is CPU-only.",
+            f"PROBE ACTION: proceed, but re-plan the walltime {rate}",
         ])
     if seconds_per_sequence <= PROBE_CUT_MAX:
         return ProbeVerdict(seconds_per_sequence, "cut", hours, EXIT_CUT, [
             f"PROBE ACTION: stop and cut, do not submit and hope. {rate}",
-            "  Drop to 1 folded seed per (lam, family) - 3,840 sequences - keeping all three",
-            "  families and all three seeds for membership and D7. Re-run with SEEDS=0 only and",
-            "  label pLDDT as n=1 seed in every caption",
         ])
     return ProbeVerdict(seconds_per_sequence, "escalate", hours, EXIT_ESCALATE, [
         f"PROBE ACTION: escalate to more computing budget. {rate}",
