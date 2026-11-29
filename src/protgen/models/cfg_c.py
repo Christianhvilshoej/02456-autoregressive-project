@@ -38,6 +38,6 @@ def apply_label_dropout(y, null_family_id=3, p_drop=0.2):
 
     y_dropped = y.clone()
 
-    y_dropped[mask] = null_family_id
+    y_dropped[mask] = null_family_id #replace selected labels with the null label
 
     return y_dropped

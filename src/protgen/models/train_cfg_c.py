@@ -18,20 +18,28 @@ def evaluate(model, loader, device, conditional=True):
     last batch all count by the number of tokens they contain.
     """
     model.eval()
-    total_loss = 0.0
-    total_tokens = 0
-    total_loss, correct, count = 0.0, 0, 0
+    total_loss, total_tokens = 0.0, 0
 
     for x, x_shifted, y, length in loader:
         x, x_shifted = x.to(device), x_shifted.to(device)
-        logits, _ = model(x)
-        total_loss += F.cross_entropy(logits.reshape(-1, logits.size(-1)), x_shifted.reshape(-1),
-                                      ignore_index=-1, reduction="sum").item()
-        mask = x_shifted != -1
-        correct += (logits.argmax(dim=-1)[mask] == x_shifted[mask]).sum().item()
-        count += mask.sum().item()
-    loss = total_loss / count
-    return {"loss": loss, "ppl": math.exp(loss), "acc": correct / count}
+        y = y.to(device)
+
+        #If wanted to evaluate without the family information if requested
+        if not conditional:
+            y = torch.full_like(y, model.null_family_id)
+
+        logits, _ = model(x, y)
+
+        total_loss += F.cross_entropy(
+            logits.reshape(-1, logits.size(-1)), 
+            x_shifted.reshape(-1), 
+            ignore_index=IGNORE_INDEX, 
+            reduction="sum"
+            ).item()
+
+        total_tokens += (x_shifted != IGNORE_INDEX).sum().item()
+
+    return total_loss / total_tokens
 
 
 if __name__ == "__main__":
