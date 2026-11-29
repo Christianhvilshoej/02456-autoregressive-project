@@ -21,8 +21,7 @@ def evaluate(model, loader, device, conditional=True):
     total_loss, total_tokens = 0.0, 0
 
     for x, x_shifted, y, length in loader:
-        x, x_shifted = x.to(device), x_shifted.to(device)
-        y = y.to(device)
+        x, x_shifted, y = x.to(device), x_shifted.to(device), y.to(device)
 
         #If wanted to evaluate without the family information if requested
         if not conditional:
@@ -35,14 +34,13 @@ def evaluate(model, loader, device, conditional=True):
             x_shifted.reshape(-1), 
             ignore_index=IGNORE_INDEX, 
             reduction="sum"
-            ).item()
+        ).item()
 
         total_tokens += (x_shifted != IGNORE_INDEX).sum().item()
 
     return total_loss / total_tokens
 
-
-if __name__ == "__main__":
+def train():
     train_ds = ProteinDataset(ROOT / "data/train.csv")
     val_ds = ProteinDataset(ROOT / "data/val.csv")
     
@@ -52,7 +50,9 @@ if __name__ == "__main__":
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"using device: {device}")
 
-    model = ProteinRNN().to(device)
+    model = ConditionalProteinRNN(
+        vocab_size=train_ds.vocab_size, 
+        num_families=len(train_ds.fam_to_idx)).to(device)
     print(model)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
     n_epochs = 10
@@ -61,22 +61,48 @@ if __name__ == "__main__":
         model.train()
         train_loss, train_count = 0.0, 0
         for x, x_shifted, y, length in train_loader:
-            x, x_shifted = x.to(device), x_shifted.to(device)
+            x, x_shifted, y = x.to(device), x_shifted.to(device), y.to(device)
+
+            y_dropped = apply_label_dropout(
+                y, 
+                null_family_id=model.null_family_id,
+                p_drop=0.15
+            )
+
             logits, _ = model(x)
-            loss = F.cross_entropy(logits.reshape(-1, 23), x_shifted.reshape(-1), ignore_index=-1)
+
+            loss = F.cross_entropy(
+                logits.reshape(-1, 23), 
+                x_shifted.reshape(-1), 
+                ignore_index=IGNORE_INDEX
+            )
+
             opt.zero_grad()
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            torch.nn.utils.clip_grad_norm_(
+                model.parameters(), 
+                1.0
+            )
             opt.step()
+
             # loss is a per-token mean, so weight it by the batch's token count for an epoch average
-            n_tokens = (x_shifted != -1).sum().item()
+            n_tokens = (x_shifted != IGNORE_INDEX).sum().item()
             train_loss += loss.item() * n_tokens
             train_count += n_tokens
 
-        val = evaluate(model, val_loader, device)
-        print(f"epoch {epoch + 1:2d}  train {train_loss / train_count:.4f}  "
-              f"val {val['loss']:.4f} , acc {val['acc']:.3f})")
-    
+        val_cond = evaluate(model, val_loader, device, conditional=True)
+
+        val_uncond = evaluate(model, val_loader, device, conditional=False)
+
+        print(
+            f"epoch {epoch + 1:2d}  train {train_loss / train_count:.4f}  "
+            f"val conditional {val_cond:.4f}   "
+            f"val unconditional {val_uncond:.4f}"
+        )
+
     save_dir = ROOT / "src/protgen/model_weights"
     save_dir.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), save_dir / "rnn.pt")
+
+if __name__ == "__main__":
+    train()
