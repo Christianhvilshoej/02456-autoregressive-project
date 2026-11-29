@@ -93,7 +93,7 @@ def sequence_nll(backbone: torch.nn.Module, sequences: list[str], *,
                 nll = F.cross_entropy(logits.transpose(1, 2).float(), target, reduction="none")
                 position = torch.arange(nll.size(1), device=device)[None, :]
                 # position t scores the token at t+1, so residues 1..L are t = 0..L-1
-                scored = position < batch_lengths[:, None]l
+                scored = position < batch_lengths[:, None]
                 total = (nll * scored).sum(dim=1) / scored.sum(dim=1).clamp(min=1)
                 out.append(total.cpu().numpy())
     finally:
