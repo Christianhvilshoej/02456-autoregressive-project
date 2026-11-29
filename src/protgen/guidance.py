@@ -146,9 +146,6 @@ def guided_sample(backbone: nn.Module, head: nn.Module, num_samples: int, y_star
         raise TypeError(f"guided_sample needs a recurrent backbone with .step();{type(backbone).__name__} has none")
     if temperature < 0.0:
         raise ValueError(f"temperature must be >= 0, got {temperature}")
-    if temperature != 0.0 and bos_token != BOS:
-        raise NotImplementedError(
-            f"bos_token={bos_token} needs a start-token parameter on sampling.sample(); only temperature=0.0 can honour it today")
     device = resolve_device(device)
     backbone = backbone.to(device)
     head = head.to(device)
@@ -165,7 +162,8 @@ def guided_sample(backbone: nn.Module, head: nn.Module, num_samples: int, y_star
             hook = _GuidanceHook(backbone, head, y_star, lam)
             seqs, tokens = sample(backbone, num_samples, max_len=max_len,
                                   temperature=temperature, device=device,
-                                  logits_fn=hook, return_tokens=True)
+                                  logits_fn=hook, return_tokens=True,
+                                  start_token=bos_token)
         logp_final = target_logprob(backbone, head, tokens, y_star)
         lengths, has_eos = residue_lengths(tokens)
         stats = dict(
