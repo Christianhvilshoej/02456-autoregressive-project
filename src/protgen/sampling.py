@@ -26,12 +26,12 @@ def decode(tokens):
 
 
 @torch.no_grad()
-def sample(model, num_samples, max_len=129, temperature=1.0, device="cpu", *, logits_fn=None, return_tokens=False):
+def sample(model, num_samples, max_len=129, temperature=1.0, device="cpu", *, logits_fn=None, return_tokens=False, start_token=BOS):
     """Generate `num_samples` sequences, returned as residue strings."""
     was_training = model.training   # sampling between training steps must not leave eval() set
     model.eval()
     try:
-        x = torch.full((num_samples, 1), BOS, dtype=torch.long, device=device)
+        x = torch.full((num_samples, 1), start_token, dtype=torch.long, device=device)
         done = torch.zeros(num_samples, dtype=torch.bool, device=device)
         for step in range(max_len - 1):     # max_len counts <BOS> and <EOS>
             logits = model(x)[:, -1]
