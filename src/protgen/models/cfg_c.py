@@ -29,5 +29,13 @@ class ConditionalProteinRNN(nn.Module):
         rnn_out, h_n = self.rnn(x_conditioned,h_prev)
 
         logits = self.fc(rnn_out)
-        
+
         return logits, h_n
+
+def apply_label_dropout(y, null_family_id=3, p_drop=0.2):
+
+    mask = torch.rand(y.shape, device=y.device) < p_drop # to randomly select which protein lable to replace
+
+    y[mask] = null_family_id
+
+    return y
