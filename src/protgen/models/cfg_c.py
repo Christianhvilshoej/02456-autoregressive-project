@@ -36,6 +36,8 @@ def apply_label_dropout(y, null_family_id=3, p_drop=0.2):
 
     mask = torch.rand(y.shape, device=y.device) < p_drop # to randomly select which protein lable to replace
 
-    y[mask] = null_family_id
+    y_dropped = y.clone()
 
-    return y
+    y_dropped[mask] = null_family_id
+
+    return y_dropped
