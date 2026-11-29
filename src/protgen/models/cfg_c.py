@@ -3,7 +3,7 @@ import torch.nn as nn
 
 class ConditionalProteinRNN(nn.Module):
     def __init__(self, vocab_size = 23, embed_dim = 32, hidden_dim=128, layers = 1, num_families=3):
-        super.__init__()
+        super().__init__()
 
         self.null_family_id = num_families
 
@@ -18,7 +18,7 @@ class ConditionalProteinRNN(nn.Module):
 
         self.fc = nn.Linear(hidden_dim, vocab_size)
 
-    def forward(self, x, h_prev=None):
+    def forward(self, x, y, h_prev=None):
 
         x_embed = self.embedding(x)
 
