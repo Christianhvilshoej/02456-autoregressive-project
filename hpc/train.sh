@@ -10,11 +10,12 @@
 
 # Submit your training run to a GPU queue:   bsub < hpc/train.sh
 #
-# Four modes, one #BSUB header, each selected by which variable is set:
-#   (nothing)                 the five architectures + 256 samples each, sweep, MLP ablation
-#   SEED=<n>                  seeded architecture study, five runs named <model>_s<SEED>
-#   BACKBONE=<run>            the seven classifier heads on that frozen generator
-#   GUIDED=1 BACKBONE=<run>   the classifier-guidance lambda sweep (trains nothing)
+# Five modes, one #BSUB header, each selected by which variable is set:
+#   (nothing)                                   the five architectures + 256 samples each, sweep, ablation
+#   SEED=<n>                                    seeded architecture study, runs named <model>_s<SEED>
+#   BACKBONE=<run>                              the seven classifier heads on that frozen generator
+#   GUIDED=1 BACKBONE=<run>                     the classifier-guidance lambda sweep (trains nothing)
+#   FOLD=1 BACKBONE=<run> FAMILY=<f> SEED=<n>   SMFold one (family, seed) block of that sweep
 #
 #
 # Uncomment the #BSUB -u/-B/-N lines to be emailed when the job starts and ends.
@@ -36,6 +37,86 @@ source hpc/env.sh   # uv on the PATH, caches off the home quota
 #
 BACKBONE="${BACKBONE:-}"
 GUIDED="${GUIDED:-}"
+FOLD="${FOLD:-}"
+FAMILY="${FAMILY:-}"
+
+if [ -n "$FOLD" ]; then
+    if [ -n "$GUIDED" ]; then
+        echo "FOLD and GUIDED are different modes: GUIDED generates the sweep, FOLD folds it" >&2
+        exit 1
+    fi
+    if [ -z "$BACKBONE" ] || [ -z "$FAMILY" ] || [ -z "${SEED:-}" ]; then
+        echo "FOLD mode needs BACKBONE, FAMILY and SEED, e.g." >&2
+        echo "  bsub -env \"all, FOLD=1, BACKBONE=lstm_s0, FAMILY=HU, SEED=0\" -W 2:00 \\" >&2
+        echo "       -J fold_HU_s0 < hpc/train.sh" >&2
+        exit 1
+    fi
+    DRY_RUN="${DRY_RUN:-}"
+    FOLD_SWEEP="${FOLD_SWEEP:-eval/fold_sweep.py}"
+    PROBE="${PROBE:-1}"
+    PROBE_NUM="${PROBE_NUM:-16}"
+    CELL_NUM="${CELL_NUM:-256}"
+    PENDING="${PENDING:-hpc/logs/fold_${FAMILY}_s${SEED}_pending.txt}"
+    SAMPLES="results/sequences/${BACKBONE}_cg_${FAMILY}.csv"
+
+    if [ ! -f "$SAMPLES" ]; then
+        echo "$SAMPLES not found: generate the sweep first" >&2
+        echo "  bsub -env \"all, BACKBONE=$BACKBONE, GUIDED=1\" -W 1:00 < hpc/train.sh" >&2
+        exit 1
+    fi
+
+    # exit 3 = cut to one folded seed, exit 4 = escalate
+    if [ "$PROBE" != 0 ]; then
+        echo "== timing probe"
+        ${DRY_RUN:+echo} uv run --group eval python "$FOLD_SWEEP" probe \
+            --backbone "$BACKBONE" --num "$PROBE_NUM"
+    else
+        echo "== timing probe SKIPPED because PROBE=0 was set" >&2
+    fi
+
+    # one CSV per (lam, seed) cell, and the list of the ones not already sealed
+    echo "== cells of $FAMILY seed $SEED"
+    ${DRY_RUN:+echo} uv run python "$FOLD_SWEEP" shard \
+        --backbone "$BACKBONE" --family "$FAMILY" --seed "$SEED" --pending-file "$PENDING"
+
+    if [ -n "$DRY_RUN" ]; then
+        echo "   (dry run: the pending list is normally read from $PENDING here)"
+        PENDING_CELLS="$(uv run python "$FOLD_SWEEP" shard --backbone "$BACKBONE" \
+            --family "$FAMILY" --seed "$SEED" 2>/dev/null \
+            | awk '$NF == "pending" {print $1}')"
+    else
+        PENDING_CELLS="$(cat "$PENDING")"
+    fi
+
+    for CELL in $PENDING_CELLS; do
+        OUT="results/eval/_shards/$CELL"
+        echo "== folding $CELL ($CELL_NUM sequences) -> $OUT"
+        ${DRY_RUN:+echo} uv run --group eval python eval/eval.py \
+            --samples "$OUT/cell.csv" --out "$OUT" --fold
+        # the seal reads the table back before trusting it
+        ${DRY_RUN:+echo} uv run python "$FOLD_SWEEP" seal \
+            --setting "$CELL" --expect "$CELL_NUM" --fold
+    done
+
+    # the family directory and the lambda = 0 cross-check
+    echo "== merging $FAMILY"
+    ${DRY_RUN:+echo} uv run python "$FOLD_SWEEP" merge --backbone "$BACKBONE" --family "$FAMILY"
+
+    echo "== lambda = 0 cross-check (Phase 1 lstm 0.583 / 85.27, and the three families to each"
+    echo "   other; it reports 'deferred' until all three families have been folded)"
+    ${DRY_RUN:+echo} uv run python "$FOLD_SWEEP" check-lam0 --backbone "$BACKBONE"
+
+    echo "Done. results/eval/${BACKBONE}_cg_${FAMILY}/{eval.csv,summary.csv,pdb/}"
+    echo "On a wall-clock kill, resubmit the identical line: sealed cells are skipped."
+    exit 0
+fi
+
+# FAMILY is meaningful only in fold mode
+if [ -n "$FAMILY" ]; then
+    echo "FAMILY is only used by FOLD mode; did you mean to set FOLD=1?" >&2
+    echo "  (the guided sweep selects families with SWEEP_FAMILIES)" >&2
+    exit 1
+fi
 
 if [ -n "$GUIDED" ]; then
     if [ -n "${SEED:-}" ]; then
