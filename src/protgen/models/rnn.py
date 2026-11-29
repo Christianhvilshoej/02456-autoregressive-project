@@ -1,14 +1,8 @@
 from pathlib import Path
 
 import torch
-from torch.nn import init
-import torch.nn.functional as F
 from torch import nn
 from torch.utils.data import DataLoader
-from sklearn.model_selection import GridSearchCV
-import numpy as np
-import sys
-
 from protgen.data import ProteinDataset
 from protgen.data.make_data import IGNORE_INDEX
 
@@ -18,10 +12,10 @@ RESULTS_DIR = ROOT / "results"
 
 class GRU(nn.Module):
 
-    def __init__(self, vocab_size=23, embed_dim=8, hidden_size=hidden_size, hidden_layer=hidden_layer):
+    def __init__(self, vocab_size=23, embed_dim=8, hidden_size= 64, hidden_layer=1):
         super(GRU, self).__init__()
         self.embed = nn.Embedding(vocab_size, embed_dim)
-        self.GRU = torch.nn.GRU(embed_dim, hidden_size=hidden_size, hidden_layer=hidden_layer, batch_first=True)
+        self.GRU = torch.nn.GRU(embed_dim, hidden_size=hidden_size, num_layers=hidden_layer, batch_first=True)
         self.output = nn.Linear(hidden_size, vocab_size)
         self.activation_output = torch.nn.LogSoftmax(dim=-1)
 
@@ -69,36 +63,56 @@ if __name__ == "__main__":
     val_loader = DataLoader(val_data, batch_size=32, shuffle=False)
     print(f"Training examples: {len(train_data):,}")
     print(f"Training batches per epoch: {len(train_loader):,}")
-    epoch_run = np.logspace([5,10,20])
-    learning_rate_runs = np.logspace([1e-1,1e-2,1e-3] )
-    hidden_size_runs = [64,128]
-    hidden_layer_run = ([1,2])
-    param_grid = {'epoch': epoch_run,
-                  'lr': learning_rate_runs,
-                  'hidden_size ': hidden_size_runs,
-                  'hidden_layer': hidden_layer_run}
     device = torch.device("cpu")
-    print("modello non LEETTTOOOOOOOO")
-    model = GRU().to(device)
-    grid = GridSearchCV(estimator = model, param_grid= param_grid, n_jobs=-1, cv = 3)
-    n_epochs, lr, hidden_size, hidden_layer = grid.fit()
-    print("li ho letti")
-    criterion = nn.NLLLoss(ignore_index=IGNORE_INDEX)
-    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
-    RESULTS_DIR.mkdir(exist_ok=True)
-    best_val_loss = float("inf")
-    best_path = RESULTS_DIR / "rnn_latest.pt"
-    for epoch in range(n_epochs):
-        loss = train_rnn(model, train_loader, optimizer, criterion, device, hidden_size, hidden_layer)
-        loss_val = evaluate_rnn(model, val_loader, criterion, device, hidden_size, hidden_layer)
-        if loss_val < best_val_loss:
-            best_val_loss = loss_val
-            torch.save(model.state_dict(), best_path)
-        print(f"Epoch {epoch + 1 }/{n_epochs} training loss: {loss:.4f}")
-        print(f"Epoch {epoch + 1 }/{n_epochs} validation loss: {loss_val:.4f}")
+    torch.manual_seed(0)
+    learning_rates = [0.001, 0.0003]
+    hidden_sizes = [64, 128]
+    hidden_layers = [1, 2]
+    results = []
+    n_epochs = 20
+    for lr in learning_rates:
+        for hidden_size in hidden_sizes:
+            for num_layers in hidden_layers:
+                model = GRU(
+                    hidden_size=hidden_size,
+                    hidden_layer=num_layers
+                ).to(device)
+                criterion = nn.NLLLoss(ignore_index=IGNORE_INDEX)
+                optimizer = torch.optim.Adam(model.parameters(), lr= lr)
+                RESULTS_DIR.mkdir(exist_ok=True)
+                best_val_loss = float("inf")
+                best_path = RESULTS_DIR / f"gru_lr{lr}_h{hidden_size}_l{num_layers}.pt"
+                for epoch in range(n_epochs):
+                    loss = train_rnn(model, train_loader, optimizer, criterion, device)
+                    loss_val = evaluate_rnn(model, val_loader, criterion, device)
+                    print(
+                        f"learning rate: {lr}, hidden size: {hidden_size}, layers: {num_layers}, "
+                        f"epoch: {epoch+1}, "
+                        f"training loss: {loss:.4f}, validation loss: {loss_val:.4f}"
+                    )
+                    if loss_val < best_val_loss:
+                        best_val_loss = loss_val
+                        best_epoch = epoch+1
+                        torch.save(model.state_dict(), best_path)
+                results.append({
+                    "lr": lr,
+                    "hidden_size": hidden_size,
+                    "num_layers": num_layers,
+                    "best_epoch": best_epoch,
+                    "val_loss": best_val_loss
+                })
+    results.sort(key=lambda x: x["val_loss"])
+    best = results[0]
+    print("\nall results:")
+    for result in results:
+        print(result)
 
-    torch.save(model.state_dict(), RESULTS_DIR / "rnn.pt")
-    checkpoint = torch.load(best_path, map_location=device, weights_only=True)
-    model.load_state_dict(checkpoint)
-    best_loss = evaluate_rnn(model, val_loader, criterion, device)
-    print(f"Reloaded checkpoint validation loss: {best_loss:.4f}")
+    print("\nbest result:")
+    print(best)
+
+    # Best GRU configuration from validation tuning:
+    # Learning rate: 0.001
+    # Hidden size: 128
+    # GRU layers: 2
+    # Best epoch: 17
+    # Validation loss: 1.5211
