@@ -28,7 +28,8 @@ DRY_RUN="${DRY_RUN:-}"
 BIG_SET="${BIG_SET:-1792}"
 ALLOW_BIG="${ALLOW_BIG:-}"
 
-SETS="${SETS:-control_real control_shuffled mlp rnn gru lstm transformer \
+SETS="${SETS:-control_real control_shuffled control_real_AcyP control_real_HPr control_real_HU \
+mlp rnn gru lstm transformer \
 lstm_s0_cg_HU lstm_s0_cg_AcyP lstm_s0_cg_HPr}"
 
 # Names that must already have a CSV. These are ours and T10 produced them, so their absence is a
@@ -58,6 +59,11 @@ fi
 
 # the controls, so this job needs nothing prepared by hand. Same --num as generate.py uses.
 ${DRY_RUN:+echo} uv run python eval/make_controls.py --num 256
+
+# real test proteins of one family (256 each)
+for FAMILY in AcyP HPr HU; do
+    ${DRY_RUN:+echo} uv run python eval/make_family_control.py --family "$FAMILY" --num 256
+done
 
 for NAME in $SETS; do
     SAMPLES="results/sequences/$NAME.csv"
