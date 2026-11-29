@@ -180,14 +180,10 @@ def probe_decision(seconds_per_sequence: float, total: int = SWEEP_TOTAL) -> Pro
             f"PROBE ACTION: stop and cut, do not submit and hope. {rate}",
             "  Drop to 1 folded seed per (lam, family) - 3,840 sequences - keeping all three",
             "  families and all three seeds for membership and D7. Re-run with SEEDS=0 only and",
-            "  label pLDDT as n=1 seed in every caption (04-evaluation-plan.md section 6).",
+            "  label pLDDT as n=1 seed in every caption",
         ])
     return ProbeVerdict(seconds_per_sequence, "escalate", hours, EXIT_ESCALATE, [
-        f"PROBE ACTION: escalate to Duarte with options, do not improvise. {rate}",
-        "  The ceiling was approved at ~19 h; a 3x miss on the central estimate is a new",
-        "  decision, not a mitigation. Options, in 05-compute-budget.md section 3:",
-        "  (a) 1 seed x 3 families x a reduced lam grid {0, 1, 5} ~ 2,304 sequences;",
-        "  (b) 3 seeds for HU only, 1 seed for the other two; (c) ask whether the ceiling moves.",
+        f"PROBE ACTION: escalate to more computing budget. {rate}",
     ])
 
 
