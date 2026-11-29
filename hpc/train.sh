@@ -98,16 +98,13 @@ if [ -n "$FOLD" ]; then
             --setting "$CELL" --expect "$CELL_NUM" --fold
     done
 
-    # the family directory and the lambda = 0 cross-check
+    # the family directory
     echo "== merging $FAMILY"
-    ${DRY_RUN:+echo} uv run python "$FOLD_SWEEP" merge --backbone "$BACKBONE" --family "$FAMILY"
-
-    echo "== lambda = 0 cross-check (Phase 1 lstm 0.583 / 85.27, and the three families to each"
-    echo "   other; it reports 'deferred' until all three families have been folded)"
-    ${DRY_RUN:+echo} uv run python "$FOLD_SWEEP" check-lam0 --backbone "$BACKBONE"
+    ${DRY_RUN:+echo} uv run python "$FOLD_SWEEP" merge --backbone "$BACKBONE" --family "$FAMILY" --allow-partial
 
     echo "Done. results/eval/${BACKBONE}_cg_${FAMILY}/{eval.csv,summary.csv,pdb/}"
     echo "On a wall-clock kill, resubmit the identical line: sealed cells are skipped."
+    echo "NEXT, by hand, once all 9 jobs (3 families x 3 seeds) have finished: uv run python $FOLD_SWEEP check-lam0 --backbone $BACKBONE"
     exit 0
 fi
 

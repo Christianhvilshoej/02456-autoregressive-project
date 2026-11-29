@@ -174,6 +174,10 @@ def probe_decision(seconds_per_sequence: float, total: int = SWEEP_TOTAL) -> Pro
     if seconds_per_sequence <= PROBE_CUT_MAX:
         return ProbeVerdict(seconds_per_sequence, "cut", hours, EXIT_CUT, [
             f"PROBE ACTION: stop and cut, do not submit and hope. {rate}",
+            f"  Drop to 1 folded seed per (lam, family) -- {total // 3:,} sequences, "
+            f"~{hours / 3:.1f} h -- keeping",
+            "  all three families, and all three seeds for membership and D7:",
+            "  submit only the three SEED=0 jobs.",
         ])
     return ProbeVerdict(seconds_per_sequence, "escalate", hours, EXIT_ESCALATE, [
         f"PROBE ACTION: escalate to more computing budget. {rate}",
@@ -314,8 +318,13 @@ def cmd_merge(args: argparse.Namespace) -> int:
     if missing:
         print(f"PARTIAL: summary.csv has {len(summary)} of {len(expected)} rows. Pending cells: "
               f"{' '.join(missing)}")
-    else:
-        print(f"complete: summary.csv has all {len(summary)} rows")
+        if not args.allow_partial:
+            return 1
+        # the in-job call, which must not be failed by the sibling (family, seed) jobs
+        print("--allow-partial: this job's own cells are sealed and merged, the pending cells"
+              " above belong to the other (family, seed) jobs of this family, which are still folding.")
+        return 0
+    print(f"complete: summary.csv has all {len(summary)} rows")
     return 0
 
 
@@ -436,6 +445,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = common(sub.add_parser("merge", help="sealed cells -> results/eval/<bb>_cg_<family>/"))
     p.add_argument("--family", required=True, choices=list(FAMILIES))
+    p.add_argument("--allow-partial", action="store_true",
+                   help="report a partial family and still exit 0: the in-job call passes this, "
+                        "because the cells it is waiting for belong to the sibling (family, seed) "
+                        "jobs. A hand-run merge must not pass it -- that is the gate.")
     p.set_defaults(func=cmd_merge)
 
     p = common(sub.add_parser("check-lam0", help="T11 item 3, the lambda = 0 cross-check"))
