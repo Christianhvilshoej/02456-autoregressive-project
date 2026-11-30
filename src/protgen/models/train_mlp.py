@@ -110,7 +110,7 @@ def main():
 
     model.load_state_dict(torch.load("results/phase1/mlp.pt")["state_dict"])
     sequences = model.sample(N_SAMPLES, device=dev)
-    path = write_sequences("results/phase1/mlp.csv",
+    path = write_sequences("results/phase1/sequences/mlp.csv",
                            [{"sequence": s} for s in sequences])
     lengths = [len(s) for s in sequences]
     print(f"wrote {len(sequences)} sequences to {path}  "
