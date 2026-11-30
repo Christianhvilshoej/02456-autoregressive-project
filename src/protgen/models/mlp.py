@@ -12,13 +12,15 @@ class ProteinMLP(nn.Module):
         self.embedding = nn.Embedding(23, 32)
         self.hidden = nn.Linear(3*32, 128)
         self.output = nn.Linear(128, 23)
+        
+        self.direct = nn.Linear(3*32, 23, bias=False)
 
     def forward(self, x):
         x = self.embedding(x)
         x = x.flatten(start_dim=1)
-        x = self.hidden(x)
-        x = torch.tanh(x)
-        return self.output(x)
+        h = self.hidden(x)
+        h = torch.tanh(h)
+        return self.output(h) + self.direct(x)
 
 # Makes windows of 3 tokens, adds 2 x padding in the beginning and removes paddings from the token sequences in the training data
 def prepare_batch(x, x_shifted):

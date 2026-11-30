@@ -5,8 +5,8 @@
 #BSUB -gpu "num=1:mode=exclusive_process"
 #BSUB -W 2:00
 #BSUB -R "rusage[mem=12GB]"
-#BSUB -o hpc/logs/train.out
-#BSUB -e hpc/logs/train.err
+#BSUB -o hpc/logs/train1.out
+#BSUB -e hpc/logs/train1.err
 
 # Submit your training run to a GPU queue:   bsub < hpc/train.sh
 
