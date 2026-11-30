@@ -128,6 +128,7 @@ if __name__ == "__main__":
                                          weights_only=True))
 
     head = train_head(rnn_model, train_loader, val_loader, device)
+    WEIGHTS.mkdir(parents=True, exist_ok=True)
     torch.save(head.state_dict(), WEIGHTS / "family_head.pt")
 
     target = FAMILIES.index("HPr")
