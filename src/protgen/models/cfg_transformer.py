@@ -2,6 +2,7 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 from protgen.data import AA, FAMILIES
+from protgen.models.Transformer_train import Transformer_model
 
 PAD, BOS, EOS = 0, 1, 2
 VOCAB_SIZE = 23
@@ -10,32 +11,25 @@ MAX_RESIDUES = 127
 NULL = 3
 
 
-class decoder_only_layer(nn.TransformerEncoderLayer):
-
+class ConditionalTransformer(Transformer_model):
+    # Def with renduncandy
+    # def __init__(self):
+    #     super().__init__()
+    #     self.seq_embedding = nn.Embedding(VOCAB_SIZE, 128)
+    #     self.pos_embedding = nn.Embedding(SEQ_LEN, 128)
+    #     self.label_embedding = nn.Embedding(4, 128)
+    #     nn.init.zeros_(self.label_embedding.weight)
+    #     self.dol1 = Transformer.decoder_only_layer()
+    #     self.dol2 = Transformer.decoder_only_layer()
+    #     self.ff1 = nn.Linear(128, 200)
+    #     self.relu = nn.ReLU()
+    #     self.ff2 = nn.Linear(200, VOCAB_SIZE)
+    # Def with inheritance
     def __init__(self):
-        super().__init__(d_model=128, nhead=4, batch_first=True, norm_first=True)
-        self.register_buffer(
-            "mask", torch.triu(torch.ones(SEQ_LEN, SEQ_LEN, dtype=torch.bool), diagonal=1))
-
-    def forward(self, x, padding_mask):
-        return super().forward(x, src_mask=self.mask,
-                               src_key_padding_mask=padding_mask, is_causal=True)
-
-
-class ConditionalTransformer(nn.Module):
-
-    def __init__(self):
-        super().__init__()
-        self.seq_embedding = nn.Embedding(VOCAB_SIZE, 128)
-        self.pos_embedding = nn.Embedding(SEQ_LEN, 128)
+        super().__init__(d_model = 128, nhead = 4, d_ff=200, vocab_size=VOCAB_SIZE,pad=PAD, seq_len =SEQ_LEN)
         self.label_embedding = nn.Embedding(4, 128)
         nn.init.zeros_(self.label_embedding.weight)
-        self.dol1 = decoder_only_layer()
-        self.dol2 = decoder_only_layer()
-        self.ff1 = nn.Linear(128, 200)
-        self.relu = nn.ReLU()
-        self.ff2 = nn.Linear(200, VOCAB_SIZE)
-
+        
     def forward(self, x, y):
         padding_mask = x.eq(PAD)
         positions = torch.arange(x.size(1), device=x.device)

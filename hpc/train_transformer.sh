@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 #BSUB -q gpuv100
 #BSUB -J train_transformer
 #BSUB -n 4
@@ -13,7 +13,8 @@
 
 set -eu
 
-cd "src/protgen/models"
 # source hpc/env.sh   # uv on the PATH, caches off the home quota
-echo "starting"
-python3 ./1_2_Transformer_train.py
+echo "starting phase 1"
+echo "training transformer"
+uv run python src/protgen/models/Transformer_train.py
+

@@ -7,7 +7,7 @@ from torch.utils.data import DataLoader
 from protgen.data import ProteinDataset
 from protgen.models.cfg_transformer import (FAMILIES, NULL, ConditionalTransformer, sample, warm_start)
 
-PHASE1 = "results/checkpoints/1_2_Transformer_model_trained.pth"
+PHASE1 = "results/phase1/Transformer_model_trained.pth"
 CHECKPOINT = Path("results/phase3/checkpoints/cfg_transformer_best.pt")
 SEQUENCES = Path("results/phase3/sequences")
 P_DROP = 0.15

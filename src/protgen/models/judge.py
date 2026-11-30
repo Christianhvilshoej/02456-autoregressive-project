@@ -6,8 +6,8 @@ from torch.utils.data import DataLoader
 from protgen.data import ProteinDataset
 from protgen.models.train_CG import load_transformer
 
-PHASE1 = Path("results/checkpoints/1_2_Transformer_model_trained.pth")
-MODEL_CODE = Path("src/protgen/models/1_2_Transformer_train.py")
+PHASE1 = Path("results/phase1/Transformer_model_trained.pth")
+MODEL_CODE = Path("src/protgen/models/Transformer_train.py")
 CHECKPOINT = Path("results/phase3/checkpoints/judge_best.pt")
 
 
@@ -54,29 +54,37 @@ def main():
     train_loader = DataLoader(ProteinDataset("data/train.csv"), batch_size=32, shuffle=True)
     val_loader = DataLoader(ProteinDataset("data/val.csv"), batch_size=32)
     optimizer = torch.optim.Adam(model.head.parameters(), lr=1e-3)
+    Loss = F.cross_entropy
     CHECKPOINT.parent.mkdir(parents=True, exist_ok=True)
-    best = 0.0
-
+    best_identy = 0.0
+    best_validation_loss = 99999999
     for epoch in range(1, 16):
         model.train()
         for x, _, y, lengths in train_loader:
             x, y, lengths = x.to(device), y.to(device), lengths.to(device)
             optimizer.zero_grad()
-            F.cross_entropy(model(prefix_batch(x, lengths), lengths), y).backward()
+            Loss(model(prefix_batch(x, lengths), lengths), y).backward()
             optimizer.step()
         model.eval()
-        correct = total = 0
+        #correct = total = 0
+        Validation_loss = 0
         with torch.no_grad():
             for x, _, y, lengths in val_loader:
                 x, y, lengths = x.to(device), y.to(device), lengths.to(device)
-                correct += (model(prefix_batch(x, lengths), lengths).argmax(-1) == y).sum().item()
-                total += len(y)
-        accuracy = correct / total
+        # Idenety % method
+        #         correct += (model(prefix_batch(x, lengths), lengths).argmax(-1) == y).sum().item()
+        #         total += len(y)
+        # accuracy = correct / total
+        # Validation Loss method
+                Validation_loss+=Loss(model(prefix_batch(x, lengths), lengths), y)
+
         flag = ""
-        if accuracy > best:
-            best, flag = accuracy, "  <- saved"
+        if Validation_loss < best_validation_loss:
+            # best_best_validation_loss, flag = accuracy, "  <- saved"
+            best_validation_loss, flag = Validation_loss, "  <- saved"
             torch.save(model.head.state_dict(), CHECKPOINT)
-        print(f"epoch {epoch:2d} | val accuracy {accuracy:.3f}{flag}", flush=True)
+        # print(f"epoch {epoch:2d} | val accuracy {accuracy:.3f}{flag}", flush=True)
+        print(f"epoch {epoch:2d} | val loss {Validation_loss:.3f}{flag}", flush=True)
 
 
 if __name__ == "__main__":

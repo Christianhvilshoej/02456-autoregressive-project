@@ -1,17 +1,11 @@
 import sys
-from pathlib import Path
-
-sys.path.append(str(Path.cwd().parent/'data'))
-
-from make_data import *
+from protgen.data.make_data import *
 import torch #For my text editor
 import torch.nn as nn
 import torch.nn.functional as F
-device = torch.device('cuda')
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 from torch.utils.data import TensorDataset, DataLoader
 torch.manual_seed(1)
-
-
 
 
 class decoder_only_layer(nn.TransformerEncoderLayer):
@@ -35,8 +29,9 @@ class decoder_only_layer(nn.TransformerEncoderLayer):
         )      
 
 class Transformer_model(nn.Module):
-    def __init__(self,d_model,nhead,d_ff,vocab_size=23,seq_len = 128, device=None):
+    def __init__(self,d_model,nhead,d_ff,vocab_size=23,pad=0,seq_len = 128, device=None):
         super().__init__()
+        self.pad = pad
         self.device=device
         self.seq_embedding = nn.Embedding(vocab_size, d_model, device=device)
         self.pos_embedding = nn.Embedding(seq_len, d_model,device=device)
@@ -44,24 +39,25 @@ class Transformer_model(nn.Module):
         self.dol2=decoder_only_layer(d_model=d_model, nhead=nhead, seq_len=seq_len, device = device)
         self.ff1 =nn.Linear(d_model,d_ff)
         self.relu=nn.ReLU()
-        self.ff2 =nn.Linear(d_ff,23) # 20 amino acids + 1 EOS + BOS + PAD
+        self.ff2 =nn.Linear(d_ff,vocab_size) # 20 amino acids + 1 EOS + BOS + PAD
         
     def forward(self, x):
-        padding_mask = (x==0)
+        # We chose two attention layers and then a feed foward layer to let the different positinos "comunicate one last time"
+        padding_mask = x.eq(self.pad)
         positions = torch.arange(x.size(1), device=x.device)
         x=self.seq_embedding(x) + self.pos_embedding(positions)
         x=self.dol1(x, padding_mask)
         x=self.dol2(x, padding_mask)
         x=self.ff1(x)
         x=self.relu(x)
-        x=self.ff2(x)
-        
+        x=self.ff2(x) 
+        #softmax will be carried out automatically when we define the loss
         return(x)
 
 def main():
     
-    train = ProteinDataset('../../../data/train.csv')
-    val = ProteinDataset('../../../data/val.csv')
+    train = ProteinDataset('data/train.csv')
+    val = ProteinDataset('data/val.csv')
     X_train = train.tokens.float()
     X_val = val.tokens.float()
     TM = Transformer_model(d_model=128, nhead=4, d_ff=200,device=device).to(device)
@@ -86,7 +82,7 @@ def main():
     optim = torch.optim.Adam(TM.parameters(), lr=0.0001)
     loss = nn.CrossEntropyLoss(ignore_index=0)
 
-    epochs = 200
+    epochs = 5
     best_val = 10000
     best_weights = None
 
@@ -150,7 +146,7 @@ def main():
                 f"Validation %id: {id_true/id_total}")
             
 
-    torch.save(best_weights,'1_2_Transformer_model_trained.pth')
+    torch.save(best_weights,'results/phase1/Transformer_model_trained.pth')
     
 if __name__=="__main__":
     main()

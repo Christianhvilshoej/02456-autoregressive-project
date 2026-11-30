@@ -1,34 +1,19 @@
-"""Train and sample a classifier on the group's frozen Transformer.
-
-Run from the repository root. See --help for options.
-"""
 import argparse
-import importlib.util
 import sys
 from pathlib import Path
-
 import pandas as pd
 import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
-# Run from the repository root (where data/ and results/ are located).
-ROOT = Path.cwd()
-from protgen.models.classifier_guidance import ProteinClassifier, generate
+from protgen.data.make_data import *
+from protgen.models.Transformer_train import Transformer_model
+from classifier_guidance import ProteinClassifier, generate
 
 
 def load_transformer(model_code, checkpoint, device):
-    """Import teammate's exact Transformer class without running its main()."""
-    # Its import 'from make_data import *' needs the directory containing make_data.py.
-    for folder in [ROOT / 'data', ROOT / 'scripts', ROOT,
-                   ROOT / 'src' / 'protgen' / 'data', model_code.parent]:
-        if (folder / 'make_data.py').exists():
-            sys.path.insert(0, str(folder))
-            break
-    spec = importlib.util.spec_from_file_location('team_transformer', model_code)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    model = module.Transformer_model(d_model=128, nhead=4, d_ff=200, device=device).to(device)
+
+    model = Transformer_model(d_model=128, nhead=4, d_ff=200, device=device).to(device)
     state = torch.load(checkpoint, map_location=device, weights_only=True)
     model.load_state_dict(state, strict=True)
     model.eval()
@@ -68,11 +53,11 @@ def validate(model, loader, device):
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser() #paths are relative to this dir
     parser.add_argument('--mode', choices=['train', 'sample'], default='train')
-    parser.add_argument('--model-code', default='src/protgen/models/1_2_Transformer_train.py')
-    parser.add_argument('--checkpoint', default='results/checkpoints/1_2_Transformer_model_trained.pth')
-    parser.add_argument('--classifier-checkpoint', default='results/checkpoints/classifier_guidance_best.pt')
+    parser.add_argument('--model-code', default='Transformer_train.py')
+    parser.add_argument('--checkpoint', default='results/phase1/Transformer_model_trained.pth')
+    parser.add_argument('--classifier-checkpoint', default='results/phase2/classifier_guidance_best.pt')
     parser.add_argument('--epochs', type=int, default=15)
     parser.add_argument('--batch-size', type=int, default=32)
     parser.add_argument('--lr', type=float, default=1e-3)
@@ -81,7 +66,7 @@ def main():
     parser.add_argument('--n', type=int, default=20)
     parser.add_argument('--temperature', type=float, default=1.0)
     args = parser.parse_args()
-
+    print('Setting up model')
     torch.manual_seed(1)
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     print('Device:', device)
@@ -93,7 +78,7 @@ def main():
         classifier.head.load_state_dict(torch.load(checkpoint_path, map_location=device, weights_only=True))
         family_id = {'AcyP': 0, 'HPr': 1, 'HU': 2}[args.family]
         sequences = generate(transformer, classifier, family=family_id,
-                             guidance=args.guidance, n=args.n,
+                             guidance=args.guidance, n_seqs=args.n,
                              temperature=args.temperature, device=device)
         out = Path('results/sequences') / f'cg_{args.family}_lambda{args.guidance:g}.csv'
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -101,9 +86,8 @@ def main():
                       'setting': f'lambda={args.guidance:g}'}).to_csv(out, index=False)
         print('Saved:', out)
         return
-
+    print('Starting')
     # Use TA's installed dataset class; do not replace or edit it.
-    from protgen.data import ProteinDataset
     train_data = ProteinDataset('data/train.csv')
     val_data = ProteinDataset('data/val.csv')
     train_loader = DataLoader(train_data, batch_size=args.batch_size, shuffle=True)
