@@ -7,7 +7,6 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 from torch.utils.data import TensorDataset, DataLoader
 torch.manual_seed(1)
 
-
 class decoder_only_layer(nn.TransformerEncoderLayer):
     ## We will reuse code from nn.TransformerEncoderLayer
     def __init__(self, d_model, nhead, seq_len = 128, device=None):
@@ -71,9 +70,9 @@ def train():
         batch_size=32
     )
 
-    test_dataset = TensorDataset(X_val)
-    test_loader = DataLoader(
-        test_dataset,
+    val_dataset = TensorDataset(X_val)
+    val_loader = DataLoader(
+        val_dataset,
         batch_size=32
     )
 
@@ -115,23 +114,23 @@ def train():
         id_total = 0 
 
         with torch.no_grad():
-            for (batch,) in test_loader:
+            for (batch,) in val_loader:
                 batch = batch.to(device)
 
                 X = batch[:, :-1]
                 Y = batch[:, 1:]
 
-                output_test = TM(X)
-                predictions = output_test.argmax(dim=-1)
+                output_val = TM(X)
+                predictions = output_val.argmax(dim=-1)
                 id_mask = Y!=0
                 id_true += ((predictions == Y)*id_mask).sum()
                 id_total += id_mask.sum() 
                 
-                val_loss = loss(output_test.reshape(-1, 23), Y.reshape(-1))
+                val_loss = loss(output_val.reshape(-1, 23), Y.reshape(-1))
 
                 total_val_loss += val_loss.item()
 
-        avg_val_loss = total_val_loss / len(test_loader)
+        avg_val_loss = total_val_loss / len(val_loader)
         
         if avg_val_loss < best_val:
             best_val = avg_val_loss
@@ -147,8 +146,34 @@ def train():
             
 
     torch.save(best_weights,'results/phase1/Transformer_model_trained.pth')
+    return TM
 
-  
+def sample(model,n):
+    test = ProteinDataset('data/train.csv')
+    X_test = test.tokens.float()
+    X_test = X_test.long()
+    test_dataset = TensorDataset(X_test)
+    test_loader = DataLoader(test_dataset, batch_size=1)
+    i=0
+    with torch.no_grad():
+        with open('results/phase1/sequences/transformer_seqs.csv', 'w') as f:
+            f.write('sequences')
+            for (batch,) in test_loader:
+                batch = batch.to(device)
+
+                X = batch[:, :-1]
+
+                output_test = model(X)
+                predictions = output_test.argmax(dim=-1)
+                f.write(test.decode(predictions[0]))
+                f.write('\n')
+                i+=1
+                if i == n:
+                    break
+
+    
+
 if __name__=="__main__":
-    train()
+    model = train()
+    sample(model,128)
     

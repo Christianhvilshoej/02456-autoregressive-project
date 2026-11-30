@@ -13,7 +13,7 @@ from protgen.models.mlp import MLPLanguageModel
 CONFIG = dict(context_size=3, embed_dim=16, hidden_dims=(256, 256), dropout=0.1)
 BATCH_SIZE = 256
 LEARNING_RATE = 1e-3
-MAX_EPOCHS = 1
+MAX_EPOCHS = 100
 PATIENCE = 5          # epochs without a better val loss before stopping
 N_SAMPLES = 256       # keep equal to eval/make_controls.py --num
 SEED = 0
@@ -110,7 +110,7 @@ def main():
 
     model.load_state_dict(torch.load("results/phase1/mlp.pt")["state_dict"])
     sequences = model.sample(N_SAMPLES, device=dev)
-    path = write_sequences("results/phase1/mlp.csv",
+    path = write_sequences("results/phase1/sequences/mlp.csv",
                            [{"sequence": s} for s in sequences])
     lengths = [len(s) for s in sequences]
     print(f"wrote {len(sequences)} sequences to {path}  "
