@@ -35,3 +35,23 @@ def sequences_to_strings(tokens):
             row = row[:row.index(EOS)] # drop everything from the first EOS on
         strings.append("".join(total_tokens[token] for token in row))
     return strings
+
+@torch.no_grad()
+def sample_gru(model, num_sequences, min_len=68, max_len=127, temperature=1.0, device="cpu"):
+    model.eval()  # switch model to evaluation mode
+    tokens = torch.full( # first token bos
+        (num_sequences, 1),
+        BOS,
+        dtype=torch.long,
+        device=device
+    )
+    for i in range(max_len):
+        log_probs = model(tokens)  # call forward
+        log_probs = log_probs[:, -1, :] #get next token pred
+        log_probs = log_probs / temperature #divide per temp controll random in sampling
+        log_probs[:, [PAD, BOS]] = float("-inf") #prob bos or pad to be predicted is 0
+        if i < min_len: #if less than minimum lenght do not output eos
+            log_probs[:, EOS] = float("-inf")
+        next_token = Categorical(logits=log_probs).sample()
+        tokens = torch.cat([tokens, next_token.unsqueeze(1)], dim=1) #append next token ->unsqueeze(1) creates first a new dim
+    return sequences_to_strings(tokens[:, 1:])
