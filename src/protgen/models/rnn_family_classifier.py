@@ -21,10 +21,14 @@ class RNNClassifier(nn.Module):
         self.family_clasification_head = nn.Linear(self.pretrained_rnn.hidden_size, num_families) 
         self.classification_head_output = torch.nn.LogSoftmax(dim=-1)
 
-    def forward(self, x):
+    def forward(self, x, lengths_of_sequence_parts=None):
+        if lengths_of_sequence_parts is None:
+            lengths_of_sequence_parts = (x != 0).sum(dim=1) # length of each sequence excluding padding
         x=self.embed(x)
-        hidden_states, final_hidden_state = self.pretrained_rnn(x)
-        logits = self.family_clasification_head(final_hidden_state[-1])
+        hidden_states, _ = self.pretrained_rnn(x)
+        end_of_sequences = lengths_of_sequence_parts - 1
+        final_hidden_state = hidden_states[range(hidden_states.size(0)), end_of_sequences] # select the hidden state correlated to the end of sequences
+        logits = self.family_clasification_head(final_hidden_state)
         probs = self.classification_head_output(logits)
         return probs
 
@@ -32,10 +36,13 @@ def train_classifier( model, train_loader, optimizer, device):
     criterion = nn.NLLLoss()
     model.train()
     total_loss, correct, n = 0, 0, 0
-    for x, _, y, _ in train_loader:
+    for x, _, y, lengths in train_loader:
         x = x.to(device)
         y = y.to(device)
-        log_probs = model(x)
+        # generate radom lengths of sequences for each sequence in the batch
+        random_lengths_of_sequence_parts=[torch.randint(1, int(length)+1, (1,)).item() + 1 for length in lengths]
+        random_lengths_of_sequence_parts = torch.tensor(random_lengths_of_sequence_parts, device=device)
+        log_probs = model(x, random_lengths_of_sequence_parts)
         targets = y.reshape(-1)
         loss = criterion(log_probs, targets)
         optimizer.zero_grad()
@@ -47,15 +54,16 @@ def train_classifier( model, train_loader, optimizer, device):
     return total_loss / len(train_loader), correct / n
 
 
-def evaluate_classifier(model, val_loader, device):
+def evaluate_classifier(model, val_loader, device, fraction_of_sequence_parts=1.0):
     criterion = nn.NLLLoss()
     model.eval()
     total_loss, correct, n = 0, 0, 0
     with torch.no_grad():
-        for x, _, y, _ in val_loader:
+        for x, _, y, lengths in val_loader:
             x = x.to(device)
             y = y.to(device)
-            log_probs = model(x)
+            lengths_of_sequence_parts = (lengths.to(device) * fraction_of_sequence_parts).long() + 1#take only fraction of the sequence
+            log_probs = model(x, lengths_of_sequence_parts)
             targets = y.reshape(-1)
             loss = criterion(log_probs, targets)
             total_loss += loss.item()
@@ -65,13 +73,13 @@ def evaluate_classifier(model, val_loader, device):
 
 if __name__ == "__main__":
 
-    rnn = GRU()
+    rnn = GRU(hidden_size=128, hidden_layer=2)
 
     ROOT = Path(__file__).resolve().parents[3]
     DATA_DIR = ROOT / "data"
     RESULTS_DIR = ROOT / "results"
 
-    rnn.load_state_dict(torch.load(RESULTS_DIR / "rnn_latest.pt", map_location=device("cpu"), weights_only=True))
+    rnn.load_state_dict(torch.load(RESULTS_DIR / "gru_best_final_27_nov.pt", map_location=device("cpu"), weights_only=True))
 
     train_data = ProteinDataset(path_to_data=DATA_DIR / "train.csv")
     val_data = ProteinDataset(path_to_data=DATA_DIR / "val.csv")
