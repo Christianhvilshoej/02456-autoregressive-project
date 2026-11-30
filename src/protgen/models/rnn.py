@@ -29,7 +29,7 @@ class GRU(nn.Module):
 def train_rnn( model, train_loader, optimizer, criterion, device):
     model.train()
     total_loss = 0
-    for x, x_shifted, _, _ in train_loader:
+    for x, x_shifted, _, _ in train_loader: # x is input and x_shifted  target
         x = x.to(device)
         x_shifted = x_shifted.to(device)
         optimizer.zero_grad()
@@ -50,8 +50,8 @@ def evaluate_rnn(model, val_loader, criterion, device):
             x = x.to(device)
             x_shifted = x_shifted.to(device)
             log_probs = model(x)
-            predictions = log_probs.reshape(-1, log_probs.shape[-1])
-            targets = x_shifted.reshape(-1)
+            predictions = log_probs.reshape(-1, log_probs.shape[-1]) #keep last dim and adjust row dim so you get prediction for each token
+            targets = x_shifted.reshape(-1) #reshape in one long vector the aminos for all the protein sequence
             loss = criterion(predictions, targets)
             total_loss += loss.item()
     return total_loss / len(val_loader)
