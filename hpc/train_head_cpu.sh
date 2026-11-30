@@ -33,6 +33,6 @@ echo "job ${LSB_JOBID:-local} on $(hostname), started $(date)"
 export OMP_NUM_THREADS="${LSB_DJOB_NUMPROC:-4}"
 
 # -u: unbuffered output, so the per-epoch prints show up in the log while the job runs.
-uv run python -u -m protgen.models.guidance.py
+uv run python -u -m protgen.models.guidance
 
 echo "finished $(date)"
