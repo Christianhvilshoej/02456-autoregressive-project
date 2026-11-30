@@ -11,6 +11,7 @@
 # Phase 2: train the cg generator.   bsub < hpc/train_cg.sh
 
 set -eu
+cd "${LS_SUBCWD:-$PWD}"
 source hpc/env.sh
 
 nvidia-smi --query-gpu=name --format=csv,noheader || true

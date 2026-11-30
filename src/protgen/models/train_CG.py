@@ -8,8 +8,7 @@ from torch.utils.data import DataLoader
 
 from protgen.data.make_data import *
 from protgen.models.Transformer_train import Transformer_model
-from classifier_guidance import ProteinClassifier, generate
-
+from protgen.models.classifier_guidance import ProteinClassifier, generate
 
 def load_transformer(model_code, checkpoint, device):
 

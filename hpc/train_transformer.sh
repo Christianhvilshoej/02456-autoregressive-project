@@ -12,8 +12,9 @@
 # Run this from proj root
 
 set -eu
-
-# source hpc/env.sh   # uv on the PATH, caches off the home quota
+cd "${LS_SUBCWD:-$PWD}"
+source hpc/env.sh
+nvidia-smi --query-gpu=name --format=csv,noheader || true
 echo "starting phase 1"
 echo "training transformer"
 uv run python src/protgen/models/Transformer_train.py

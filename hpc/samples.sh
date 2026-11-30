@@ -3,7 +3,7 @@
 #BSUB -J phase3_samples
 #BSUB -n 4
 #BSUB -gpu "num=1:mode=exclusive_process"
-#BSUB -W 2:00
+#BSUB -W 4:00
 #BSUB -R "rusage[mem=8GB]"
 #BSUB -R "span[hosts=1]"
 #BSUB -o hpc/logs/samples.out
@@ -20,6 +20,10 @@ uv run python eval/make_controls.py --num 256 --out results/phase3/sequences
 echo "== judge classifier"
 uv run python src/protgen/models/judge.py
 
+echo "== predictor accuracy"
+uv run python eval/predictor_accuracy.py
+
+
 echo "== classifier guidance, n=256"
 for L in 0 0.5 1 2 4; do
   uv run python src/protgen/models/train_CG.py --mode sample --family AcyP --guidance $L --n 256
@@ -35,8 +39,10 @@ uv run python src/protgen/models/train_cfg.py --mode sample --family HPr --w 2
 uv run python src/protgen/models/train_cfg.py --mode sample --family HU --w 2
 
 echo "== family membership"
-uv run python src/protgen/models/score_family.py --predictor guide
-uv run python src/protgen/models/score_family.py --predictor judge
+uv run python src/protgen/models/score_family.py --predictor guide --target AcyP
+uv run python src/protgen/models/score_family.py --predictor judge --target AcyP
+uv run python src/protgen/models/score_family.py --predictor judge --target HPr
+uv run python src/protgen/models/score_family.py --predictor judge --target HU
 
 echo "== sequence metrics"
 for f in results/phase3/sequences/{control_,cg_AcyP_,cfg_}*.csv; do

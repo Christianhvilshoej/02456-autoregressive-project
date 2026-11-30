@@ -16,11 +16,11 @@ from protgen.models.classifier_guidance import ProteinClassifier
 from protgen.models.judge import JudgeClassifier
 from protgen.models.train_CG import load_transformer, validate
 
-PHASE1 = Path("results/checkpoints/1_2_Transformer_model_trained.pth")
-MODEL_CODE = Path("src/protgen/models/1_2_Transformer_train.py")
+PHASE1 = Path("results/phase1/Transformer_model_trained.pth")
+MODEL_CODE = Path("src/protgen/models/Transformer_train.py")
 PREDICTORS = [
-    ("guide", ProteinClassifier, Path("results/checkpoints/classifier_guidance_best.pt")),
-    ("judge", JudgeClassifier, Path("results/phase3/checkpoints/judge_best.pt")),
+    ("guide", ProteinClassifier, Path("results/phase2/classifier_guidance_best.pt")),
+    ("judge", JudgeClassifier,   Path("results/phase3/checkpoints/judge_best.pt")),
 ]
 
 

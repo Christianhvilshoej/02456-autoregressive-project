@@ -12,6 +12,7 @@
 
 
 set -eu
+cd "${LS_SUBCWD:-$PWD}"
 source hpc/env.sh
 
 nvidia-smi --query-gpu=name --format=csv,noheader || true
