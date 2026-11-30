@@ -69,7 +69,7 @@ def train():
                 p_drop=0.15
             )
 
-            logits, _ = model(x)
+            logits, _ = model(x, y_dropped)
 
             loss = F.cross_entropy(
                 logits.reshape(-1, 23), 
@@ -102,7 +102,7 @@ def train():
 
     save_dir = ROOT / "src/protgen/model_weights"
     save_dir.mkdir(parents=True, exist_ok=True)
-    torch.save(model.state_dict(), save_dir / "rnn.pt")
+    torch.save(model.state_dict(), save_dir / "cfg.pt")
 
 if __name__ == "__main__":
     train()
