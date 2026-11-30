@@ -81,7 +81,7 @@ def train():
     optim = torch.optim.Adam(TM.parameters(), lr=0.0001)
     loss = nn.CrossEntropyLoss(ignore_index=0)
 
-    epochs = 1
+    epochs = 200
     best_val = 10000
     best_weights = None
 
