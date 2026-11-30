@@ -16,6 +16,7 @@ mkdir -p results/phase1
 mkdir -p results/phase2
 mkdir -p results/phase3
 
+./hpc/train_mlp.sh
 ./hpc/train_transformer.sh
 ./hpc/train_cg.sh
 ./hpc/train_cfg.sh

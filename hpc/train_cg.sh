@@ -14,4 +14,4 @@ set -eu
 source hpc/env.sh
 
 nvidia-smi --query-gpu=name --format=csv,noheader || true
-uv run python src/protgen/models/train_CG.py --mode train --epochs 5
+uv run python src/protgen/models/train_CG.py --mode train --epochs 50

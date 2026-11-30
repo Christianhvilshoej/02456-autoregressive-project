@@ -17,4 +17,4 @@ source hpc/env.sh
 echo "commit: $(git rev-parse --short HEAD)"
 nvidia-smi --query-gpu=name --format=csv,noheader || true
 
-uv run python src/protgen/models/train_cfg.py --mode train --epochs 5
+uv run python src/protgen/models/train_cfg.py --mode train --epochs 50

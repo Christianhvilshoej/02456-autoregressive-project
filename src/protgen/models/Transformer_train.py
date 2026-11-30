@@ -54,7 +54,7 @@ class Transformer_model(nn.Module):
         #softmax will be carried out automatically when we define the loss
         return(x)
 
-def main():
+def train():
     
     train = ProteinDataset('data/train.csv')
     val = ProteinDataset('data/val.csv')
@@ -82,7 +82,7 @@ def main():
     optim = torch.optim.Adam(TM.parameters(), lr=0.0001)
     loss = nn.CrossEntropyLoss(ignore_index=0)
 
-    epochs = 5
+    epochs = 200
     best_val = 10000
     best_weights = None
 
@@ -147,6 +147,8 @@ def main():
             
 
     torch.save(best_weights,'results/phase1/Transformer_model_trained.pth')
-    
+
+  
 if __name__=="__main__":
-    main()
+    train()
+    
