@@ -1,11 +1,10 @@
 import csv
 from pathlib import Path
-
 import torch
 import torch.nn.functional as F
-
 from protgen.data import FAMILIES, ProteinDataset, total_tokens
 from protgen.models.cfg_c import ConditionalProteinRNN
+import pandas as pd
 
 ROOT = Path(__file__).parents[3]
 WEIGHTS = ROOT / "src/protgen/model_weights/cfg.pt"
@@ -60,3 +59,46 @@ def generate_cfg(model, target_family, w=0.0, max_len=127, device="cpu", tempera
         tok = nxt.view(1, 1)
 
     return torch.tensor(tokens, dtype=torch.long)
+
+if __name__ == "__main__":
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    #load the previously trained cfg model
+    model = ConditionalProteinRNN().to(device)
+    model.load_state_dict(
+        torch.load(WEIGHTS, map_location=device, weights_only=True)
+    )
+
+    #loading validation dataset
+    val_ds = ProteinDataset(ROOT / "data/val.csv")
+    target = FAMILIES.index("HPr")
+    rows, seqs = [], []
+
+    #generate proteins with different guidance strengths
+    for w in (0.0, 1.0, 2.0, 5.0):
+        for _ in range(5):
+            sequence = [
+                generate_cfg(model, target, w=w, device=device)
+            ]
+            seqs.append(sequence)
+
+        for seq in seqs:
+            rows.append({
+                "sequence": val_ds.decode(seq),
+                "family": FAMILIES[target],
+                "setting": f"w={w:g}"
+            })
+
+        print(
+            f"w={w:g}  "
+            f"mean length={sum(map(len, seqs)) / len(seqs):.1f}  "
+            f"example={val_ds.decode(seqs[0])[:60]}"
+        )
+
+    #save seqs for eval
+    output = ROOT / "results/sequences/cfg_HPr.csv"
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    pd.DataFrame(rows).to_csv(output, index=False)
+
+    print(f"saved {len(rows)} sequences to {output}")
