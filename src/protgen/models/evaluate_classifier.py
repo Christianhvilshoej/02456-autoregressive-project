@@ -19,7 +19,8 @@ device = torch.device("cpu")
 rnn = GRU(hidden_size=128, hidden_layer=2)
 model = RNNClassifier(rnn).to(device)
 
-checkpoint = torch.load(RESULTS_DIR / "rnn_classifier_best.pt", map_location=device, weights_only=True)
+#checkpoint = torch.load(RESULTS_DIR / "rnn_classifier_best.pt", map_location=device, weights_only=True)
+checkpoint = torch.load(RESULTS_DIR / "random_gru_classifier_best.pt", map_location=device, weights_only=True)
 model.load_state_dict(checkpoint)
 
 val_data = ProteinDataset(path_to_data=DATA_DIR / "val.csv")

@@ -73,13 +73,14 @@ def evaluate_classifier(model, val_loader, device, fraction_of_sequence_parts=1.
 
 if __name__ == "__main__":
 
+    torch.manual_seed(0)
     rnn = GRU(hidden_size=128, hidden_layer=2)
 
     ROOT = Path(__file__).resolve().parents[3]
     DATA_DIR = ROOT / "data"
     RESULTS_DIR = ROOT / "results"
 
-    rnn.load_state_dict(torch.load(RESULTS_DIR / "gru_best_final_27_nov.pt", map_location=device("cpu"), weights_only=True))
+    #rnn.load_state_dict(torch.load(RESULTS_DIR / "gru_best_final_27_nov.pt", map_location=device("cpu"), weights_only=True))
 
     train_data = ProteinDataset(path_to_data=DATA_DIR / "train.csv")
     val_data = ProteinDataset(path_to_data=DATA_DIR / "val.csv")
@@ -95,7 +96,8 @@ if __name__ == "__main__":
     n_epochs = 10
     RESULTS_DIR.mkdir(exist_ok=True)
     best_val_loss = float("inf")
-    best_path = RESULTS_DIR / "rnn_classifier_best.pt"
+    #best_path = RESULTS_DIR / "rnn_classifier_best.pt"
+    best_path = RESULTS_DIR / "random_gru_classifier_best.pt"
     for epoch in range(n_epochs):
         loss, acc = train_classifier(model, train_loader, optimizer, device)
         loss_val, acc_val = evaluate_classifier(model, val_loader, device)
@@ -105,7 +107,8 @@ if __name__ == "__main__":
         print(f"Epoch {epoch + 1 }/{n_epochs} training loss: {loss:.4f} accuracy: {acc:.4f}")
         print(f"Epoch {epoch + 1 }/{n_epochs} validation loss: {loss_val:.4f} accuracy: {acc_val:.4f}")
 
-    torch.save(model.state_dict(), RESULTS_DIR / "rnn_classifier.pt")
+    #torch.save(model.state_dict(), RESULTS_DIR / "rnn_classifier.pt")
+    torch.save(model.state_dict(), RESULTS_DIR / "random_gru_classifier.pt")
     checkpoint = torch.load(best_path, map_location=device, weights_only=True)
     model.load_state_dict(checkpoint)
     best_loss, best_acc = evaluate_classifier(model, val_loader, device)
