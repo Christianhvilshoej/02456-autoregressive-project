@@ -54,8 +54,8 @@ def train_classifier( model, train_loader, optimizer, device):
         y = y.to(device)
         # generate radom lengths of sequences for each sequence in the batch
         random_lengths_of_sequence_parts=[torch.randint(1, int(length)+1, (1,)).item() + 1 for length in lengths]
-        random_lengths_of_sequence_parts = torch.tensor(random_lengths_of_sequence_parts, device=device)
-        log_probs = model(x, random_lengths_of_sequence_parts)
+        random_lengths_of_sequence_parts_tensor = torch.tensor(random_lengths_of_sequence_parts, device=device)
+        log_probs = model(x, random_lengths_of_sequence_parts_tensor)
         targets = y.reshape(-1)
         loss = criterion(log_probs, targets)
         optimizer.zero_grad()
@@ -93,7 +93,8 @@ if __name__ == "__main__":
     DATA_DIR = ROOT / "data"
     RESULTS_DIR = ROOT / "results"
 
-    #gru.load_state_dict(torch.load(RESULTS_DIR / "gru_best_final_27_nov.pt", map_location=device("cpu"), weights_only=True))
+    device = torch.device("cpu")
+    gru.load_state_dict(torch.load(RESULTS_DIR / "gru_best_final_27_nov.pt", map_location=device, weights_only=True))
 
     train_data = ProteinDataset(path_to_data=DATA_DIR / "train.csv")
     val_data = ProteinDataset(path_to_data=DATA_DIR / "val.csv")
@@ -102,7 +103,7 @@ if __name__ == "__main__":
 
     print(f"Training examples: {len(train_data):,}")
     print(f"Training batches per epoch: {len(train_loader):,}")
-    device = torch.device("cpu")
+    
     model = GRUClassifier(gru).to(device)
     criterion = nn.NLLLoss(ignore_index=IGNORE_INDEX)
     optimizer = torch.optim.Adam(model.family_clasification_head.parameters(), lr=1e-3)
@@ -120,8 +121,8 @@ if __name__ == "__main__":
         print(f"Epoch {epoch + 1 }/{n_epochs} training loss: {loss:.4f} accuracy: {acc:.4f}")
         print(f"Epoch {epoch + 1 }/{n_epochs} validation loss: {loss_val:.4f} accuracy: {acc_val:.4f}")
 
-    #torch.save(model.state_dict(), RESULTS_DIR / "pretrained_gru_classifier.pt")
-    torch.save(model.state_dict(), RESULTS_DIR / "random_gru_classifier.pt")
+    torch.save(model.state_dict(), RESULTS_DIR / "pretrained_gru_classifier.pt")
+    #torch.save(model.state_dict(), RESULTS_DIR / "random_gru_classifier.pt")
     checkpoint = torch.load(best_path, map_location=device, weights_only=True)
     model.load_state_dict(checkpoint)
     best_loss, best_acc = evaluate_classifier(model, val_loader, device)

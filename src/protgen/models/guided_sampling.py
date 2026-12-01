@@ -12,12 +12,7 @@ from protgen.data.make_data import FAMILIES, total_tokens
 def sample_guided_gru(model, family_classifier, target_family, num_sequences, guidance_level=0.0, min_len=68, max_len=127, temperature=1.0, device="cpu"):
     model.eval()  # switch model to evaluation mode
     family_classifier.eval()
-    tokens = torch.full( # first token bos
-        (num_sequences, 1),
-        BOS,
-        dtype=torch.long,
-        device=device
-    )
+    tokens = torch.full(size=(num_sequences, 1), fill_value=BOS, dtype=torch.long, device=device) # first token bos
 
     vocab_size = model.output.out_features # how many tokens the model predicts ( are in vocabularly)
     all_possible_tokens = torch.arange(vocab_size, device=device) # create tensor with all protein tokens in vocab
@@ -62,10 +57,12 @@ if __name__ == "__main__":
 
     torch.manual_seed(0)
 
+    target_family = 1
+
     sequences = sample_guided_gru(
         model=gru,
         family_classifier=family_classifier,
-        target_family=1,
+        target_family=target_family,
         num_sequences=4,
         guidance_level=1.0,
         device=device,
@@ -83,10 +80,10 @@ if __name__ == "__main__":
 
             family_probs = family_classifier(sequence_tokens).exp()
             predicted_family = family_probs.argmax(dim=1).item()
-            target_family_probability = family_probs[0, 1].item()
+            target_family_probability = family_probs[0, target_family].item()
 
             print(sequence)
             print(
                 f"Predicted family: {FAMILIES[predicted_family]} | "
-                f"HPr probability: {target_family_probability:.3f}"
+                f"{FAMILIES[target_family]} probability: {target_family_probability:.3f}"
             )
