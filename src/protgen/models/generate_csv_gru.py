@@ -2,7 +2,7 @@ import csv
 from pathlib import Path
 
 import torch
-from protgen.models.rnn import GRU
+from protgen.models.gru import GRU
 from protgen.models.sampling import sample_gru
 
 ROOT = Path(__file__).resolve().parents[3] #move upwords 3 times

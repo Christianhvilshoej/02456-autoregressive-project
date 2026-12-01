@@ -26,7 +26,7 @@ class GRU(nn.Module):
         probs = self.activation_output(logits)
         return probs
 
-def train_rnn( model, train_loader, optimizer, criterion, device):
+def train_gru( model, train_loader, optimizer, criterion, device):
     model.train()
     total_loss = 0
     for x, x_shifted, _, _ in train_loader: # x is input and x_shifted  target
@@ -42,7 +42,7 @@ def train_rnn( model, train_loader, optimizer, criterion, device):
         total_loss += loss.item()
     return total_loss / len(train_loader)
 
-def evaluate_rnn(model, val_loader, criterion, device):
+def evaluate_gru(model, val_loader, criterion, device):
     model.eval()
     total_loss = 0
     with torch.no_grad():
@@ -83,8 +83,8 @@ if __name__ == "__main__":
                 best_val_loss = float("inf")
                 best_path = RESULTS_DIR / f"gru_lr{lr}_h{hidden_size}_l{num_layers}.pt"
                 for epoch in range(n_epochs):
-                    loss = train_rnn(model, train_loader, optimizer, criterion, device)
-                    loss_val = evaluate_rnn(model, val_loader, criterion, device)
+                    loss = train_gru(model, train_loader, optimizer, criterion, device)
+                    loss_val = evaluate_gru(model, val_loader, criterion, device)
                     print(
                         f"learning rate: {lr}, hidden size: {hidden_size}, layers: {num_layers}, "
                         f"epoch: {epoch+1}, "
