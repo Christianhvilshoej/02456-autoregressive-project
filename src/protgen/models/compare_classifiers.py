@@ -9,8 +9,8 @@ import torch
 from torch.utils.data import DataLoader
 
 from protgen.data import ProteinDataset
-from protgen.models.rnn import GRU
-from protgen.models.rnn_family_classifier import RNNClassifier, evaluate_classifier
+from protgen.models.gru import GRU
+from protgen.models.gru_family_classifier import GRUClassifier, evaluate_classifier
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -21,7 +21,7 @@ def main():
     val_loader = DataLoader(val_data, batch_size=32, shuffle=False)
 
     checkpoints = {
-        "Pretrained GRU": ROOT / "results" / "rnn_classifier_best.pt",
+        "Pretrained GRU": ROOT / "results" / "pretrained_gru_classifier_best.pt",
         "Random GRU": ROOT / "results" / "random_gru_classifier_best.pt",
     }
 
@@ -32,7 +32,7 @@ def main():
         if not checkpoint_path.exists():
             print(f"Skipping {model_name}: checkpoint not found at {checkpoint_path}")
             continue
-        model = RNNClassifier(GRU(hidden_size=128, hidden_layer=2)).to(device)
+        model = GRUClassifier(GRU(hidden_size=128, hidden_layer=2)).to(device)
         checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
         model.load_state_dict(checkpoint)
 

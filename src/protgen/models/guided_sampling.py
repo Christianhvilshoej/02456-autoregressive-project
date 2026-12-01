@@ -2,6 +2,12 @@ import torch
 from torch.distributions import Categorical
 from protgen.models.sampling import BOS, PAD, EOS, sequences_to_strings
 
+from pathlib import Path
+
+from protgen.models.gru import GRU
+from protgen.models.gru_family_classifier import GRUClassifier
+from protgen.data.make_data import FAMILIES, total_tokens
+
 @torch.no_grad()
 def sample_guided_gru(model, family_classifier, target_family, num_sequences, guidance_level=0.0, min_len=68, max_len=127, temperature=1.0, device="cpu"):
     model.eval()  # switch model to evaluation mode
@@ -41,3 +47,46 @@ def sample_guided_gru(model, family_classifier, target_family, num_sequences, gu
         next_token = Categorical(logits=log_probs).sample()
         tokens = torch.cat([tokens, next_token.unsqueeze(1)], dim=1) #append next token ->unsqueeze(1) creates first a new dim
     return sequences_to_strings(tokens[:, 1:])
+
+
+if __name__ == "__main__":
+
+    ROOT = Path(__file__).resolve().parents[3]
+    RESULTS_DIR = ROOT / "results"
+    device=torch.device("cpu")
+
+    gru = GRU(hidden_size=128, hidden_layer=2).to(device)
+    gru.load_state_dict(torch.load(RESULTS_DIR / "gru_best_final_27_nov.pt", map_location=device, weights_only=True))
+    family_classifier = GRUClassifier( GRU(hidden_size=128, hidden_layer=2)).to(device)
+    family_classifier.load_state_dict(torch.load(RESULTS_DIR / "pretrained_gru_classifier_best.pt", map_location=device, weights_only=True))
+
+    torch.manual_seed(0)
+
+    sequences = sample_guided_gru(
+        model=gru,
+        family_classifier=family_classifier,
+        target_family=1,
+        num_sequences=4,
+        guidance_level=1.0,
+        device=device,
+    )
+
+    token_to_index = {
+        token: index for index, token in enumerate(total_tokens)
+    }
+
+    with torch.no_grad():
+        for sequence in sequences:
+            
+            sequence_tokens = [BOS] + [ token_to_index[amino_acid] for amino_acid in sequence ]
+            sequence_tokens = torch.tensor( [sequence_tokens], dtype=torch.long, device=device)
+
+            family_probs = family_classifier(sequence_tokens).exp()
+            predicted_family = family_probs.argmax(dim=1).item()
+            target_family_probability = family_probs[0, 1].item()
+
+            print(sequence)
+            print(
+                f"Predicted family: {FAMILIES[predicted_family]} | "
+                f"HPr probability: {target_family_probability:.3f}"
+            )
