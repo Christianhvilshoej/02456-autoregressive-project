@@ -157,7 +157,7 @@ def sample(model,n):
     i=0
     with torch.no_grad():
         with open('results/phase1/sequences/transformer_seqs.csv', 'w') as f:
-            f.write('sequences')
+            f.write('sequence\n')
             for (batch,) in test_loader:
                 batch = batch.to(device)
 

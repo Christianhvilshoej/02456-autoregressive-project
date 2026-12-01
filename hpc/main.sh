@@ -1,10 +1,10 @@
 #!/bin/bash
 ### Execute all loading and training in sequence. Run this from project root
-#BSUB -q gpua40
+#BSUB -q gpul40s
 #BSUB -J main
 #BSUB -n 4
 #BSUB -gpu "num=1:mode=exclusive_process"
-#BSUB -W 10:00
+#BSUB -W 1:00
 #BSUB -R "rusage[mem=8GB]"
 #BSUB -R "span[hosts=1]"
 #BSUB -o hpc/logs/main.out
@@ -19,6 +19,7 @@ mkdir -p results/phase1
 mkdir -p results/phase2
 mkdir -p results/phase3
 mkdir -p hpc/logs
+mkdir -p results/phase1/sequences
 
 echo "phase 1-mlp"
 ./hpc/train_mlp.sh 
