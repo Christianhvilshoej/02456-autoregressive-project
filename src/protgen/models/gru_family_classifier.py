@@ -8,24 +8,37 @@ from torch.utils.data import DataLoader
 
 from protgen.data import ProteinDataset
 from protgen.data.make_data import IGNORE_INDEX
-from protgen.models.rnn import GRU
+from protgen.models.gru import GRU
 
 
-class RNNClassifier(nn.Module):
-    def __init__(self, pretrained_rnn: GRU, num_families = 3):
-        super(RNNClassifier, self).__init__()
-        self.embed = pretrained_rnn.embed
+class GRUClassifier(nn.Module):
+    def __init__(self, pretrained_gru: GRU, num_families = 3):
+        super(GRUClassifier, self).__init__()
+        self.embed = pretrained_gru.embed
         self.embed.requires_grad_(False) 
-        self.pretrained_rnn = pretrained_rnn.GRU
-        self.pretrained_rnn.requires_grad_(False) # freeze weights of the pretrained RNN
-        self.family_clasification_head = nn.Linear(self.pretrained_rnn.hidden_size, num_families) 
+        self.pretrained_gru = pretrained_gru.GRU
+        self.pretrained_gru.requires_grad_(False) # freeze weights of the pretrained GRU
+        self.family_clasification_head = nn.Linear(self.pretrained_gru.hidden_size, num_families) 
         self.classification_head_output = torch.nn.LogSoftmax(dim=-1)
+
+    def _load_from_state_dict(
+        self, state_dict, prefix, local_metadata, strict,
+        missing_keys, unexpected_keys, error_msgs,
+    ):
+        for key in list(state_dict):
+            if key.startswith(prefix + "pretrained_rnn."):
+                new_key = prefix + "pretrained_gru." + key[len(prefix + "pretrained_rnn."):]
+                state_dict[new_key] = state_dict.pop(key)
+        super()._load_from_state_dict(
+            state_dict, prefix, local_metadata, strict,
+            missing_keys, unexpected_keys, error_msgs,
+        )
 
     def forward(self, x, lengths_of_sequence_parts=None):
         if lengths_of_sequence_parts is None:
             lengths_of_sequence_parts = (x != 0).sum(dim=1) # length of each sequence excluding padding
         x=self.embed(x)
-        hidden_states, _ = self.pretrained_rnn(x)
+        hidden_states, _ = self.pretrained_gru(x)
         end_of_sequences = lengths_of_sequence_parts - 1
         final_hidden_state = hidden_states[range(hidden_states.size(0)), end_of_sequences] # select the hidden state correlated to the end of sequences
         logits = self.family_clasification_head(final_hidden_state)
@@ -41,8 +54,8 @@ def train_classifier( model, train_loader, optimizer, device):
         y = y.to(device)
         # generate radom lengths of sequences for each sequence in the batch
         random_lengths_of_sequence_parts=[torch.randint(1, int(length)+1, (1,)).item() + 1 for length in lengths]
-        random_lengths_of_sequence_parts = torch.tensor(random_lengths_of_sequence_parts, device=device)
-        log_probs = model(x, random_lengths_of_sequence_parts)
+        random_lengths_of_sequence_parts_tensor = torch.tensor(random_lengths_of_sequence_parts, device=device)
+        log_probs = model(x, random_lengths_of_sequence_parts_tensor)
         targets = y.reshape(-1)
         loss = criterion(log_probs, targets)
         optimizer.zero_grad()
@@ -74,13 +87,14 @@ def evaluate_classifier(model, val_loader, device, fraction_of_sequence_parts=1.
 if __name__ == "__main__":
 
     torch.manual_seed(0)
-    rnn = GRU(hidden_size=128, hidden_layer=2)
+    gru = GRU(hidden_size=128, hidden_layer=2)
 
     ROOT = Path(__file__).resolve().parents[3]
     DATA_DIR = ROOT / "data"
     RESULTS_DIR = ROOT / "results"
 
-    #rnn.load_state_dict(torch.load(RESULTS_DIR / "gru_best_final_27_nov.pt", map_location=device("cpu"), weights_only=True))
+    device = torch.device("cpu")
+    gru.load_state_dict(torch.load(RESULTS_DIR / "gru_best_final_27_nov.pt", map_location=device, weights_only=True))
 
     train_data = ProteinDataset(path_to_data=DATA_DIR / "train.csv")
     val_data = ProteinDataset(path_to_data=DATA_DIR / "val.csv")
@@ -89,14 +103,14 @@ if __name__ == "__main__":
 
     print(f"Training examples: {len(train_data):,}")
     print(f"Training batches per epoch: {len(train_loader):,}")
-    device = torch.device("cpu")
-    model = RNNClassifier(rnn).to(device)
+    
+    model = GRUClassifier(gru).to(device)
     criterion = nn.NLLLoss(ignore_index=IGNORE_INDEX)
     optimizer = torch.optim.Adam(model.family_clasification_head.parameters(), lr=1e-3)
     n_epochs = 10
     RESULTS_DIR.mkdir(exist_ok=True)
     best_val_loss = float("inf")
-    #best_path = RESULTS_DIR / "rnn_classifier_best.pt"
+    #best_path = RESULTS_DIR / "pretrained_gru_classifier_best.pt"
     best_path = RESULTS_DIR / "random_gru_classifier_best.pt"
     for epoch in range(n_epochs):
         loss, acc = train_classifier(model, train_loader, optimizer, device)
@@ -107,8 +121,8 @@ if __name__ == "__main__":
         print(f"Epoch {epoch + 1 }/{n_epochs} training loss: {loss:.4f} accuracy: {acc:.4f}")
         print(f"Epoch {epoch + 1 }/{n_epochs} validation loss: {loss_val:.4f} accuracy: {acc_val:.4f}")
 
-    #torch.save(model.state_dict(), RESULTS_DIR / "rnn_classifier.pt")
-    torch.save(model.state_dict(), RESULTS_DIR / "random_gru_classifier.pt")
+    torch.save(model.state_dict(), RESULTS_DIR / "pretrained_gru_classifier.pt")
+    #torch.save(model.state_dict(), RESULTS_DIR / "random_gru_classifier.pt")
     checkpoint = torch.load(best_path, map_location=device, weights_only=True)
     model.load_state_dict(checkpoint)
     best_loss, best_acc = evaluate_classifier(model, val_loader, device)

@@ -4,9 +4,9 @@ import torch
 from torch.utils.data import DataLoader
 
 from protgen.data import ProteinDataset
-from protgen.models.rnn import GRU
-from protgen.models.rnn_family_classifier import (
-    RNNClassifier,
+from protgen.models.gru import GRU
+from protgen.models.gru_family_classifier import (
+    GRUClassifier,
     evaluate_classifier,
 )
 
@@ -16,10 +16,10 @@ RESULTS_DIR = ROOT / "results"
 
 device = torch.device("cpu")
 
-rnn = GRU(hidden_size=128, hidden_layer=2)
-model = RNNClassifier(rnn).to(device)
+gru = GRU(hidden_size=128, hidden_layer=2)
+model = GRUClassifier(gru).to(device)
 
-#checkpoint = torch.load(RESULTS_DIR / "rnn_classifier_best.pt", map_location=device, weights_only=True)
+#checkpoint = torch.load(RESULTS_DIR / "pretrained_gru_classifier_best.pt", map_location=device, weights_only=True)
 checkpoint = torch.load(RESULTS_DIR / "random_gru_classifier_best.pt", map_location=device, weights_only=True)
 model.load_state_dict(checkpoint)
 
