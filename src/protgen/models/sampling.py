@@ -55,3 +55,38 @@ def sample_gru(model, num_sequences, min_len=68, max_len=127, temperature=1.0, d
         next_token = Categorical(logits=log_probs).sample()
         tokens = torch.cat([tokens, next_token.unsqueeze(1)], dim=1) #append next token ->unsqueeze(1) creates first a new dim
     return sequences_to_strings(tokens[:, 1:])
+
+@torch.no_grad()
+def sample_gru_free_guidance(model,  num_sequences, target_family, w= 1.0, min_len=68, max_len=127, temperature=1.0, device="cpu"):
+    model.eval()  # switch model to evaluation mode
+    tokens = torch.full( # first token bos
+        (num_sequences, 1),
+        BOS,
+        dtype=torch.long,
+        device=device
+    )
+    family_label = torch.full(
+        (num_sequences,),
+        target_family,
+        dtype=torch.long,
+        device=device
+    )
+    null = torch.full(
+        (num_sequences,),
+        3,
+        dtype=torch.long,
+        device=device
+    )
+    for i in range(max_len):
+        with_family_label = model(tokens, family_label)
+        without_family_label = model(tokens, null)
+        with_family_label = with_family_label[:, -1, :] #get next token pred
+        without_family_label = without_family_label[:, -1, :] #get next token pred
+        log_probs = (1 + w) * with_family_label - w * without_family_label
+        log_probs = log_probs / temperature #divide per temp controll random in sampling
+        log_probs[:, [PAD, BOS]] = float("-inf") #prob bos or pad to be predicted is 0
+        if i < min_len: #if less than minimum lenght do not output eos
+            log_probs[:, EOS] = float("-inf")
+        next_token = Categorical(logits=log_probs).sample()
+        tokens = torch.cat([tokens, next_token.unsqueeze(1)], dim=1) #append next token ->unsqueeze(1) creates first a new dim
+    return sequences_to_strings(tokens[:, 1:])
